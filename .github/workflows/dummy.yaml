@@ -1,4 +1,4 @@
-name: Execute SSM Automation
+name: Dummy Execute SSM Automation
 
 on:
   workflow_dispatch:
