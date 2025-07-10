@@ -7,7 +7,7 @@ on:
         required: true
       instance-id:
         description: 'The ID of the EC2 instance to stop.'
-        required: true
+        required: false
       region:
         description: 'The AWS region where the instance is located.'
         required: true
