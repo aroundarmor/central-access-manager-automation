@@ -1,5 +1,4 @@
 name: Dummy Execute SSM Automation
-
 on:
   workflow_dispatch:
     inputs:
@@ -8,7 +7,7 @@ on:
         required: true
       instance-id:
         description: 'The ID of the EC2 instance to stop.'
-        required: false
+        required: true
       region:
         description: 'The AWS region where the instance is located.'
         required: true
@@ -16,11 +15,9 @@ on:
         options:
           - us-east-1
           - ap-southeast-1
-
 permissions:
   contents: read
   id-token: write
-
 jobs:
   execute-ssm:
     runs-on: ubuntu-latest
@@ -34,9 +31,15 @@ jobs:
           audience: sts.amazonaws.com
           aws-region: ${{ github.event.inputs.region }}
           role-to-assume: arn:aws:iam::${{ github.event.inputs.account-id }}:role/MasterAssumeRole
-          
-    #   - name: Trigger SSM Automation
-    #     run: |
-    #       aws ssm start-automation-execution \
-    #         --document-name "NewRunbook" \
-    #         --parameters "InstanceId=${{ github.event.inputs.instance-id }},AccountId=${{ github.event.inputs.account-id }}"
+
+      - name: Execute SSM Command
+        run: |
+          aws ssm send-command \
+            --document-name "AWS-RunShellScript" \
+            --document-version "1" \
+            --targets "Key=instanceids,Values=${{ github.event.inputs.instance-id }}" \
+            --parameters '{"workingDirectory":[""],"executionTimeout":["3600"],"commands":["#!/bin/bash","","# Set variables","ROLE_ARN=\"arn:aws:iam::521300175723:role/AWS-SystemsManager-AutomationExecutionRole\" # Replace with your role ARN","ROLE_SESSION_NAME=\"example-session\" # Unique name for the session","INSTANCE_ID=\"${{ github.event.inputs.instance-id }}\" # Dynamic instance ID","","# Assume the role","response=$(aws sts assume-role --role-arn \"$ROLE_ARN\" --role-session-name \"$ROLE_SESSION_NAME\")","","# Check if the assume-role command was successful","if [ $? -ne 0 ]; then"," echo \"Error assuming role\""," exit 1","fi","","# Extract credentials from the response","export AWS_ACCESS_KEY_ID=$(echo $response | jq -r .Credentials.AccessKeyId)","export AWS_SECRET_ACCESS_KEY=$(echo $response | jq -r .Credentials.SecretAccessKey)","export AWS_SESSION_TOKEN=$(echo $response | jq -r .Credentials.SessionToken)","","# Output the assumed credentials (optional)","echo \"Assumed role with Access Key: $AWS_ACCESS_KEY_ID\"","","# Stop the EC2 instance","aws ec2 stop-instances --instance-ids \"$INSTANCE_ID\"","","# Check if the stop-instances command was successful","if [ $? -ne 0 ]; then"," echo \"Error stopping the EC2 instance\"","else"," echo \"EC2 instance $INSTANCE_ID has been stopped successfully\"","fi","","# Reset AWS credentials (optional)","unset AWS_ACCESS_KEY_ID","unset AWS_SECRET_ACCESS_KEY","unset AWS_SESSION_TOKEN"]}' \
+            --timeout-seconds 600 \
+            --max-concurrency "50" \
+            --max-errors "0" \
+            --region ${{ github.event.inputs.region }}
